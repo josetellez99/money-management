@@ -6,25 +6,45 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES } from '@/data/defaults';
-import type { BudgetType, BudgetCategory } from '@/types';
+import type { Budget, BudgetType, BudgetCategory } from '@/types';
 
 interface BudgetFormProps {
   month: string;
   onSubmit: (data: { month: string; type: BudgetType; categories: Omit<BudgetCategory, 'id'>[] }) => void;
   onCancel: () => void;
   existingTypes: BudgetType[];
+  /** When provided, the form is in edit mode */
+  editingBudget?: Budget;
 }
 
-export function BudgetForm({ month, onSubmit, onCancel, existingTypes }: BudgetFormProps) {
-  const availableType = !existingTypes.includes('expense') ? 'expense' : !existingTypes.includes('income') ? 'income' : 'expense';
-  const [type, setType] = useState<BudgetType>(availableType);
+function budgetToRows(budget: Budget) {
+  return budget.categories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    amount: c.projectedAmount > 0 ? String(c.projectedAmount) : '',
+  }));
+}
+
+export function BudgetForm({ month, onSubmit, onCancel, existingTypes, editingBudget }: BudgetFormProps) {
+  const isEditing = !!editingBudget;
+
+  const initialType = editingBudget
+    ? editingBudget.type
+    : !existingTypes.includes('expense')
+      ? 'expense'
+      : !existingTypes.includes('income')
+        ? 'income'
+        : 'expense';
+
+  const [type, setType] = useState<BudgetType>(initialType);
 
   const defaults = type === 'income' ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES;
   const [rows, setRows] = useState<{ id: string; name: string; amount: string }[]>(
-    defaults.map((c) => ({ id: uuid(), name: c.name, amount: '' }))
+    editingBudget ? budgetToRows(editingBudget) : defaults.map((c) => ({ id: uuid(), name: c.name, amount: '' }))
   );
 
   const handleTypeChange = (newType: BudgetType) => {
+    if (isEditing) return; // don't switch type while editing
     setType(newType);
     const newDefaults = newType === 'income' ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES;
     setRows(newDefaults.map((c) => ({ id: uuid(), name: c.name, amount: '' })));
@@ -55,7 +75,7 @@ export function BudgetForm({ month, onSubmit, onCancel, existingTypes }: BudgetF
     onSubmit({ month, type, categories });
   };
 
-  const typeDisabled = (t: BudgetType) => existingTypes.includes(t);
+  const typeDisabled = (t: BudgetType) => isEditing ? t !== editingBudget.type : existingTypes.includes(t);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -113,7 +133,7 @@ export function BudgetForm({ month, onSubmit, onCancel, existingTypes }: BudgetF
           Cancelar
         </Button>
         <Button type="submit" className="flex-1">
-          Crear presupuesto
+          {isEditing ? 'Guardar cambios' : 'Crear presupuesto'}
         </Button>
       </div>
     </form>
